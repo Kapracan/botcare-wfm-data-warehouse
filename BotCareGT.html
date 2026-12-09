@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BotCare GT | Call Center Tycoon (WFM &amp; BI Hub)</title>
+  <!-- Tailwind CSS CDN para diseño responsivo -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Paleta oscura minimalista inspirada en OGame y GitHub Dark */
+    :root {
+      --bg-core: #0d1117;
+      --bg-card: #161b22;
+      --border-card: #30363d;
+      --neon-cyan: #58a6ff;
+      --neon-green: #3fb950;
+      --neon-amber: #d29922;
+      --neon-red: #f85149;
+    }
+    body {
+      background-color: var(--bg-core);
+      color: #c9d1d9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .ogame-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 0.75rem;
+    }
+    .ogame-btn {
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    }
+    .ogame-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    .ogame-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    /* Efecto CRT Scanlines para la Live Cam */
+    .crt-overlay {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.22) 0px,
+        rgba(0, 0, 0, 0.22) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+    }
+    @keyframes blinkRec {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+    .rec-dot {
+      animation: blinkRec 1.1s infinite;
+    }
+    @keyframes pulseAudit {
+      0%, 100% { border-color: rgba(210, 153, 34, 0.9); box-shadow: 0 0 12px rgba(210, 153, 34, 0.25); }
+      50% { border-color: rgba(248, 81, 73, 0.95); box-shadow: 0 0 18px rgba(248, 81, 73, 0.35); }
+    }
+    .audit-pulse {
+      animation: pulseAudit 1.4s infinite;
+    }
+    /* Scrollbar discreto para la bitácora */
+    .log-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .log-scroll::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    .log-scroll::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 9999px;
+    }
+    canvas.pixel-cam {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-2.5 sm:p-4">
+  <div class="max-w-7xl mx-auto space-y-3.5">
+
+    <!-- ENCABEZADO PRINCIPAL + CONTROLES DE AUTO-DÍA -->
+    <header class="ogame-card px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-[#58a6ff]/40">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#58a6ff] shadow-[0_0_8px_#58a6ff]"></span>
+          <h1 class="text-base sm:text-xl font-bold tracking-tight text-white">
+            BOTCARE GT <span class="text-[#58a6ff] font-normal">| Call Center Tycoon (WFM &amp; BI Hub)</span>
+          </h1>
+        </div>
+        <p class="text-xs text-[#8b949e] mt-0.5">
+          Operations Core Guatemala — Soporte Técnico para Robots Hartos de sus Humanos
+        </p>
+      </div>
+
+      <!-- Barra de Auto-Progresión de Días -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-[#30363d]">
+          <span class="text-[#8b949e] uppercase text-[10px] font-semibold">Auto-Día:</span>
+          <span id="timer-display" class="font-mono-num font-bold text-[#58a6ff] w-12 text-center">00:20</span>
+          <div class="w-16 h-1.5 bg-[#21262d] rounded-full overflow-hidden">
+            <div id="timer-progress" class="h-full bg-[#58a6ff] transition-all duration-200" style="width: 100%"></div>
+          </div>
+          <button id="btn-timer-toggle" class="ogame-btn px-2 py-0.5 rounded bg-[#58a6ff]/15 hover:bg-[#58a6ff]/25 border border-[#58a6ff]/50 text-[#58a6ff] font-semibold">
+            ⏸ Pausar
+          </button>
+          <select id="timer-speed" class="bg-[#161b22] border border-[#30363d] rounded px-1.5 py-0.5 text-[11px] text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff]">
+            <option value="10">10s Demo</option>
+            <option value="20" selected>20s Normal</option>
+            <option value="60">60s Lento</option>
+            <option value="120">120s Realista</option>
+          </select>
+        </div>
+
+        <span id="header-event-badge" class="px-2.5 py-1.5 rounded-lg font-semibold border border-[#30363d] bg-[#21262d] text-[#c9d1d9]">
+          Evento: Normal
+        </span>
+
+        <button id="btn-reset" class="ogame-btn px-3 py-1.5 rounded-lg border border-[#30363d] bg-[#21262d] hover:bg-[#30363d] text-white font-semibold">
+          Reiniciar
+        </button>
+      </div>
+    </header>
+
+    <!-- BARRA SUPERIOR DE RECURSOS (CUADRÍCULA SIMÉTRICA 3x2) -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <!-- 1. Presupuesto -->
+      <div class="ogame-card p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[#8b949e]">Presupuesto (GTQ)</div>
+        <div id="res-budget" class="font-mono-num text-lg sm:text-xl font-bold text-[#3fb950] mt-1">Q 50,000</div>
+        <div id="res-budget-delta" class="font-mono-num text-[11px] text-[#8b949e] mt-0.5">Nómina base: Q 9,000/día</div>
+      </div>
+
+      <!-- 2. Agentes Activos -->
+      <div class="ogame-card p-3">
+        <div class="flex items-center justify-between gap-1">
+          <div class="text-[11px] uppercase tracking-wider text-[#8b949e]">Agentes (Activos / Total)</div>
+          <span id="res-unassigned-flash" class="hidden px-1.5 py-0.5 rounded bg-[#d29922]/25 border border-[#d29922] text-[#d29922] font-mono-num text-[10px] font-bold animate-pulse">
+            +0 SIN ASIGNAR
+          </span>
+        </div>
+        <div id="res-agents" class="font-mono-num text-lg sm:text-xl font-bold text-[#58a6ff] mt-1">53 / 60</div>
+        <div id="res-shrinkage" class="font-mono-num text-[11px] text-[#d29922] mt-0.5">Shrinkage: 12.0%</div>
+      </div>
+
+      <!-- 3. SLA Global -->
+      <div class="ogame-card p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[#8b949e]">SLA Global (Meta &ge;80%)</div>
+        <div id="res-sla" class="font-mono-num text-lg sm:text-xl font-bold text-[#3fb950] mt-1">--.-%</div>
+        <div class="text-[11px] text-[#8b949e] mt-0.5">Regla 80/20 (20 seg)</div>
+      </div>
+
+      <!-- 4. Puntos BI & Rango -->
+      <div class="ogame-card p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[#8b949e]">Puntos BI &amp; Rango</div>
+        <div id="res-bi-points" class="font-mono-num text-lg sm:text-xl font-bold text-[#58a6ff] mt-1">0 pts</div>
+        <div id="res-bi-rank" class="text-[11px] font-semibold text-[#d29922] mt-0.5">Junior BI</div>
+      </div>
+
+      <!-- 5. Calendario Operativo -->
+      <div class="ogame-card p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[#8b949e]">Calendario Operativo</div>
+        <div id="res-date" class="font-mono-num text-lg sm:text-xl font-bold text-white mt-1">2026-09-01</div>
+        <div id="res-day-count" class="font-mono-num text-[11px] text-[#8b949e] mt-0.5">Día 0 | Sin reporte: 0 días</div>
+      </div>
+
+      <!-- 6. Reloj Intraday (08:00 - 19:00) -->
+      <div class="ogame-card p-3 border-[#58a6ff]/40">
+        <div class="text-[11px] uppercase tracking-wider text-[#58a6ff]">Reloj Intraday</div>
+        <div id="res-intraday-clock" class="font-mono-num text-lg sm:text-xl font-bold text-[#58a6ff] mt-1">08:00</div>
+        <div id="res-intraday-band" class="font-mono-num text-[11px] text-[#c9d1d9] mt-0.5">Arranque (-15% vol)</div>
+      </div>
+    </section>
+
+    <!-- NOTIFICACIÓN FLOTANTE (ESQUINA SUPERIOR DERECHA, SIN ALERT) -->
+    <div id="toast-bar" class="hidden fixed top-4 right-4 z-50 max-w-md ogame-card px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 shadow-2xl">
+      <span id="toast-msg"></span>
+      <button id="toast-close" class="text-[#8b949e] hover:text-white text-xs px-2">✕</button>
+    </div>
+
+    <!-- ALERTA DE MORA BI (NO BLOQUEA, MULTA PROGRESIVA) -->
+    <div id="mora-banner" class="hidden ogame-card audit-pulse p-3.5 bg-[#f85149]/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="text-sm font-bold text-[#f85149]">
+          🚨 MORA DE AUDITORÍA BI (<span id="mora-days-label">8</span> DÍAS SIN REPORTE): Operando a ciegas
+        </div>
+        <p id="mora-penalty-desc" class="text-xs text-[#f85149]/80 mt-0.5">
+          El juego sigue corriendo, pero cada día sin exportar el CSV aumenta tu multa en presupuesto y Puntos BI.
+        </p>
+      </div>
+      <button id="btn-mora-quick-download" class="ogame-btn shrink-0 px-4 py-2 rounded-lg bg-[#f85149] hover:bg-[#ff6a62] text-[#0d1117] font-bold text-xs">
+        📥 Descargar CSV Intraday (24 cols)
+      </button>
+    </div>
+
+    <!-- OPERATIONS CORE: LIVE CAM (CCTV PIXEL-ART CON DIADEMAS) -->
+    <section class="ogame-card p-3.5 border-[#58a6ff]/40">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="rec-dot inline-block w-2.5 h-2.5 rounded-full bg-[#f85149] shadow-[0_0_8px_#f85149]"></span>
+          <h2 class="text-sm font-bold tracking-wider uppercase text-[#58a6ff] font-mono-num">
+            OPERATIONS CORE: LIVE CAM
+          </h2>
+          <span id="cam-live-clock" class="font-mono-num text-[11px] text-[#8b949e] hidden sm:inline">2026-09-01 08:00:00 GT</span>
+        </div>
+
+        <!-- Selector de Cámaras -->
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-num">
+          <button data-cam="quejas" class="cam-tab ogame-btn px-2.5 py-1 rounded border border-[#58a6ff] bg-[#58a6ff]/20 text-[#58a6ff] font-semibold">
+            CAM-01 (Quejas)
+          </button>
+          <button data-cam="soporte" class="cam-tab ogame-btn px-2.5 py-1 rounded border border-[#30363d] bg-[#21262d] text-[#c9d1d9] hover:bg-[#30363d]">
+            CAM-02 (Soporte)
+          </button>
+          <button data-cam="reemplazo" class="cam-tab ogame-btn px-2.5 py-1 rounded border border-[#30363d] bg-[#21262d] text-[#c9d1d9] hover:bg-[#30363d]">
+            CAM-03 (Reemplazo)
+          </button>
+          <button data-cam="all" class="cam-tab ogame-btn px-2.5 py-1 rounded border border-[#30363d] bg-[#21262d] text-[#c9d1d9] hover:bg-[#30363d]">
+            ALL CAMS (3x)
+          </button>
+        </div>
+      </div>
+
+      <!-- Contenedor del Monitor CCTV -->
+      <div id="cctv-container" class="relative w-full h-56 sm:h-64 rounded-lg overflow-hidden border border-[#30363d] bg-[#080b10]">
+        <canvas id="live-cam-canvas" class="pixel-cam"></canvas>
+        <!-- Capa CRT Scanlines -->
+        <div class="crt-overlay absolute inset-0"></div>
+
+        <!-- HUD Superior Izquierdo (REC + ID + Hora) -->
+        <div class="absolute top-2 left-2.5 flex items-center gap-2 pointer-events-none">
+          <span class="px-1.5 py-0.5 rounded bg-black/75 border border-[#f85149]/60 text-[10px] font-mono-num font-bold text-[#f85149] flex items-center gap-1">
+            <span class="rec-dot w-1.5 h-1.5 rounded-full bg-[#f85149] inline-block"></span> REC
+          </span>
+          <span id="hud-cam-id" class="px-1.5 py-0.5 rounded bg-black/75 border border-[#58a6ff]/50 text-[10px] font-mono-num text-[#58a6ff]">
+            CAM-01 // QUEJAS DE HUMANOS
+          </span>
+          <span id="hud-cam-hour" class="px-1.5 py-0.5 rounded bg-black/75 border border-[#30363d] text-[10px] font-mono-num text-[#c9d1d9]">
+            08:00 GT
+          </span>
+        </div>
+
+        <!-- HUD Superior Derecho (Badges Activos) -->
+        <div class="absolute top-2 right-2.5 flex items-center gap-1.5 pointer-events-none">
+          <span id="hud-vacation-badge" class="hidden px-2 py-0.5 rounded bg-[#58a6ff] text-[#0d1117] text-[10px] font-mono-num font-bold">
+            🏖️ VACACIONES (-15%)
+          </span>
+          <span id="hud-overtime-badge" class="hidden px-2 py-0.5 rounded bg-[#d29922] text-[#0d1117] text-[10px] font-mono-num font-bold">
+            ⚡ OVERTIME +20%
+          </span>
+          <span id="hud-training-badge" class="hidden px-2 py-0.5 rounded bg-[#3fb950] text-[#0d1117] text-[10px] font-mono-num font-bold">
+            🎓 CAPACITACIÓN
+          </span>
+        </div>
+
+        <!-- HUD Inferior (Métricas en vivo) -->
+        <div id="hud-bottom-bar" class="absolute bottom-2 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded bg-black/80 border border-[#30363d] text-[11px] font-mono-num pointer-events-none">
+          <div class="flex items-center gap-3">
+            <span>SLA: <strong id="hud-sla" class="text-[#3fb950]">--.-%</strong></span>
+            <span>OCC: <strong id="hud-occ" class="text-[#58a6ff]">--.-%</strong></span>
+            <span>ROBOTS ACTIVOS: <strong id="hud-robots" class="text-white">18</strong></span>
+          </div>
+          <span id="hud-status" class="font-bold text-[#3fb950]">ESTADO: OPTIMO</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL CENTRAL: TABLA DE LAS 3 COLAS WFM -->
+    <section class="ogame-card p-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white">Panel de Colas Operativas (WFM Intraday)</h2>
+          <p class="text-xs text-[#8b949e]">Tarifas diferenciadas por complejidad de cola. Mueve robots para mantener SLA &ge; 80%.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span id="unassigned-pill" class="px-2.5 py-1 rounded-md bg-[#21262d] border border-[#30363d] font-mono-num transition-colors">
+            Sin asignar: <strong id="unassigned-count" class="text-[#58a6ff]">0</strong>
+          </span>
+          <span id="demand-growth-badge" class="px-2.5 py-1 rounded-md bg-[#21262d] border border-[#30363d] font-mono-num text-[#3fb950]">
+            Demanda: 100%
+          </span>
+          <span id="training-level-badge" class="px-2.5 py-1 rounded-md bg-[#21262d] border border-[#30363d] font-mono-num text-[#c9d1d9]">
+            Capacitación Nv. 0 (-0% AHT)
+          </span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-[#30363d] text-[11px] uppercase tracking-wider text-[#8b949e]">
+              <th class="py-2.5 pr-3">Cola (Queue) &amp; Tarifa</th>
+              <th class="py-2.5 px-2 text-right">Vol. Esperado</th>
+              <th class="py-2.5 px-2 text-center">Agentes (Prog. / Act.)</th>
+              <th class="py-2.5 px-2 text-right">AHT (seg)</th>
+              <th class="py-2.5 px-2 text-right">Occupancy</th>
+              <th class="py-2.5 px-2 text-right">SLA 80/20</th>
+              <th class="py-2.5 pl-2 text-right">Auditoría</th>
+            </tr>
+          </thead>
+          <tbody id="queues-tbody" class="divide-y divide-[#30363d]/70">
+            <!-- Filas dinámicas -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FILA DE ACCIONES WFM + CONTROL DE OPERACIÓN + BI DEVELOPER HUB -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- 1. ACCIONES WFM (ESTILO OGAME) -->
+      <div class="ogame-card p-4 flex flex-col justify-between space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white mb-1">Acciones de Gestión WFM</h3>
+          <p class="text-xs text-[#8b949e] mb-3">Escala tu plantilla para absorber el crecimiento semanal y maximizar margen.</p>
+          <div class="space-y-2.5">
+            <button id="btn-hire" class="ogame-btn w-full text-left p-2.5 rounded-lg border border-[#30363d] bg-[#0d1117] hover:bg-[#21262d] hover:border-[#58a6ff] flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-white">Contratar (+5 Agentes)</div>
+                <div class="text-[11px] text-[#8b949e]">+5 robots sin asignar (Nómina: Q 150/agente)</div>
+              </div>
+              <span class="font-mono-num text-xs font-bold text-[#d29922] shrink-0">Q 3,000</span>
+            </button>
+
+            <button id="btn-fire" class="ogame-btn w-full text-left p-2.5 rounded-lg border border-[#30363d] bg-[#0d1117] hover:bg-[#21262d] hover:border-[#f85149] flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-white">Recortar (-5 Agentes)</div>
+                <div class="text-[11px] text-[#8b949e]">Reduce nómina (-Q 750/día) | Indemnización</div>
+              </div>
+              <span class="font-mono-num text-xs font-bold text-[#f85149] shrink-0">Q 2,500</span>
+            </button>
+
+            <button id="btn-train" class="ogame-btn w-full text-left p-2.5 rounded-lg border border-[#30363d] bg-[#0d1117] hover:bg-[#21262d] hover:border-[#3fb950] flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-white">Capacitar Equipo (-5% AHT)</div>
+                <div class="text-[11px] text-[#8b949e]">Reducción permanente | +10% Shrinkage 1 día</div>
+              </div>
+              <span class="font-mono-num text-xs font-bold text-[#d29922] shrink-0">Q 3,500</span>
+            </button>
+
+            <button id="btn-overtime" class="ogame-btn w-full text-left p-2.5 rounded-lg border border-[#30363d] bg-[#0d1117] hover:bg-[#21262d] hover:border-[#d29922] flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-white">Activar Overtime (+20% cap.)</div>
+                <div class="text-[11px] text-[#8b949e]">Impulso de capacidad efectiva para el turno</div>
+              </div>
+              <span class="font-mono-num text-xs font-bold text-[#d29922] shrink-0">Q 2,800</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. CONTROL DE SIMULACIÓN -->
+      <div class="ogame-card p-4 flex flex-col justify-between space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white mb-1">Control de Operación</h3>
+          <p class="text-xs text-[#8b949e] mb-3">Avanza manualmente o genera un trimestre completo (3,240 filas Intraday).</p>
+
+          <div class="space-y-2.5">
+            <button id="btn-next-day" class="ogame-btn w-full py-3 px-4 rounded-lg bg-[#58a6ff] hover:bg-[#79b8ff] text-[#0d1117] font-bold text-sm">
+              [ Avanzar 1 Día ]
+            </button>
+
+            <button id="btn-auto-90" class="ogame-btn w-full py-2.5 px-4 rounded-lg border border-[#3fb950]/60 bg-[#3fb950]/10 hover:bg-[#3fb950]/20 text-[#3fb950] font-semibold text-xs">
+              [ Auto-Simular 90 Días ]
+            </button>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-lg bg-[#0d1117] border border-[#30363d] text-[11px] text-[#8b949e] space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <span>Próximo evento:</span>
+            <strong id="next-event-preview" class="text-white text-right">Normal</strong>
+          </div>
+          <div class="flex justify-between">
+            <span>Filas Intraday (Power BI):</span>
+            <strong id="csv-row-count" class="font-mono-num text-[#58a6ff]">0</strong>
+          </div>
+          <div class="flex justify-between">
+            <span>Nómina diaria actual:</span>
+            <strong id="payroll-preview" class="font-mono-num text-[#d29922]">Q 9,000</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. BUSINESS INTELLIGENCE (BI) DEVELOPER HUB -->
+      <div class="ogame-card p-4 border-[#58a6ff]/40 flex flex-col justify-between space-y-3">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h3 class="text-sm font-bold text-[#58a6ff]">BI Developer Hub</h3>
+            <span id="audit-status-pill" class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#3fb950]/20 text-[#3fb950] border border-[#3fb950]/40">
+              AL DÍA
+            </span>
+          </div>
+          <p class="text-xs text-[#8b949e] mb-3">
+            Exporta el CSV Intraday (24 cols, formato Genesys/Avaya) antes del día 8 para evitar mora y ganar +150 pts BI (+50 bono si SLA &ge; 80%).
+          </p>
+
+          <div class="grid grid-cols-1 gap-2">
+            <button id="btn-download-csv" class="ogame-btn py-2.5 px-3 rounded-lg bg-[#21262d] hover:bg-[#30363d] border border-[#58a6ff]/60 text-[#58a6ff] font-bold text-xs">
+              📥 Descargar CSV Intraday (24 cols)
+            </button>
+            <button id="btn-download-json" class="ogame-btn py-2 px-3 rounded-lg bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] text-[#c9d1d9] font-semibold text-xs">
+              📦 Exportar Resumen JSON
+            </button>
+          </div>
+
+          <div class="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+            <div class="p-2 rounded bg-[#0d1117] border border-[#30363d]">
+              <div class="text-[#8b949e]">Sin Reporte</div>
+              <div id="bi-days-since-export" class="font-mono-num font-bold text-[#3fb950] text-sm">0 días</div>
+            </div>
+            <div class="p-2 rounded bg-[#0d1117] border border-[#30363d]">
+              <div class="text-[#8b949e]">Reportes BI</div>
+              <div id="bi-reports-count" class="font-mono-num font-bold text-white text-sm">0</div>
+            </div>
+            <div class="p-2 rounded bg-[#0d1117] border border-[#30363d]">
+              <div class="text-[#8b949e]">SLA 7 Días</div>
+              <div id="bi-weekly-sla" class="font-mono-num font-bold text-white text-sm">--.-%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- BITÁCORA DE OPERACIONES & TICKETS EN VIVO -->
+    <section class="ogame-card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-bold text-white">Bitácora de Operaciones &amp; Tickets en Vivo</h3>
+          <span class="px-2 py-0.5 rounded bg-[#58a6ff]/15 border border-[#58a6ff]/40 text-[#58a6ff] text-[10px] font-mono-num font-bold">LIVE FEED</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[10px] font-mono-num">
+          <span class="px-1.5 py-0.5 rounded bg-[#58a6ff]/15 text-[#58a6ff] border border-[#58a6ff]/30">[QUEJAS]</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#3fb950]/15 text-[#3fb950] border border-[#3fb950]/30">[SOPORTE]</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#d29922]/15 text-[#d29922] border border-[#d29922]/30">[REEMPLAZO]</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#f85149]/15 text-[#f85149] border border-[#f85149]/30">[EVENTO GT]</span>
+        </div>
+      </div>
+      <div id="game-log" class="log-scroll max-h-60 overflow-y-auto space-y-1.5 text-xs font-mono-num pr-1"></div>
+    </section>
+
+  </div>
+
+  <!-- MODAL DRAMÁTICO DE GAME OVER — BANCARROTA -->
+  <div id="bankruptcy-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="ogame-card max-w-lg w-full p-6 border-2 border-[#f85149] shadow-[0_0_40px_rgba(248,81,73,0.45)] bg-[#120b0d] space-y-4">
+      <div class="text-center space-y-2">
+        <div class="inline-block px-3 py-1 rounded-full bg-[#f85149]/20 border border-[#f85149]/60 text-[#f85149] font-mono-num text-xs font-bold tracking-widest uppercase">
+          GAME OVER — SISTEMA EMBARGADO POR BOTS
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-[#f85149] tracking-tight">
+          ¡HAS ENTRADO EN BANCARROTA!
+        </h2>
+        <p class="text-xs sm:text-sm text-[#c9d1d9] leading-relaxed">
+          Los robots confiscaron las cafeteras, desconectaron el servidor de Power BI y declararon el cierre definitivo de BotCare GT.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 text-xs font-mono-num">
+        <div class="p-3 rounded-lg bg-[#0d1117] border border-[#30363d]">
+          <div class="text-[#8b949e] text-[10px] uppercase">Días Sobrevividos</div>
+          <div id="go-days" class="text-lg font-bold text-white mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[#0d1117] border border-[#f85149]/50">
+          <div class="text-[#8b949e] text-[10px] uppercase">Presupuesto Final</div>
+          <div id="go-budget" class="text-lg font-bold text-[#f85149] mt-0.5">-Q 0</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[#0d1117] border border-[#30363d]">
+          <div class="text-[#8b949e] text-[10px] uppercase">Puntos BI / Rango</div>
+          <div id="go-points" class="text-sm font-bold text-[#58a6ff] mt-0.5">0 pts</div>
+          <div id="go-rank" class="text-[11px] text-[#d29922]">Junior BI</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[#0d1117] border border-[#30363d]">
+          <div class="text-[#8b949e] text-[10px] uppercase">SLA Global Promedio</div>
+          <div id="go-sla" class="text-lg font-bold text-[#c9d1d9] mt-0.5">--.-%</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+        <button id="btn-go-download" class="ogame-btn flex-1 py-2.5 px-4 rounded-lg bg-[#21262d] hover:bg-[#30363d] border border-[#58a6ff]/60 text-[#58a6ff] font-bold text-xs">
+          📥 Descargar CSV Post-Mortem
+        </button>
+        <button id="btn-go-restart" class="ogame-btn flex-1 py-2.5 px-4 rounded-lg bg-[#f85149] hover:bg-[#ff6a62] text-[#0d1117] font-bold text-xs">
+          🔄 Reiniciar Operación
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * BotCare GT | Call Center Tycoon (WFM & BI Hub)
+     * Simulador autocontenido para Google Sites con exportación Intraday (24 columnas) para Power BI.
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTES WFM, CURVA INTRADAY Y LIBRERÍA DE 48+ MENSAJES CÓMICOS
+      // =========================================================================
+      const START_DATE = new Date(2026, 8, 1); // 2026-09-01
+      const EFFECTIVE_SHIFT_SEC = 13500;
+      const DAILY_SALARY_PER_AGENT = 150;
+      const PENALTY_ABANDONED_CALL = 2.00; // Multa justa por abandono
+
+      // Curva Intraday de 12 horas operativas (08:00 a 19:00)
+      const INTRADAY_HOURS = [
+        { hour: '08:00', band: 'Arranque (-15% vol)',    mult: 0.85 },
+        { hour: '09:00', band: 'Arranque (-15% vol)',    mult: 0.85 },
+        { hour: '10:00', band: 'Pico Mañana (+30% vol)', mult: 1.30 },
+        { hour: '11:00', band: 'Pico Mañana (+30% vol)', mult: 1.30 },
+        { hour: '12:00', band: 'Pico Mañana (+30% vol)', mult: 1.30 },
+        { hour: '13:00', band: 'Almuerzo (-25% vol)',    mult: 0.75 },
+        { hour: '14:00', band: 'Almuerzo (-25% vol)',    mult: 0.75 },
+        { hour: '15:00', band: 'Pico Tarde (+25% vol)',  mult: 1.25 },
+        { hour: '16:00', band: 'Pico Tarde (+25% vol)',  mult: 1.25 },
+        { hour: '17:00', band: 'Pico Tarde (+25% vol)',  mult: 1.25 },
+        { hour: '18:00', band: 'Cierre (-20% vol)',      mult: 0.80 },
+        { hour: '19:00', band: 'Cierre (-20% vol)',      mult: 0.80 }
+      ];
+      const INTRADAY_WEIGHT_SUM = INTRADAY_HOURS.reduce((acc, h) => acc + h.mult, 0);
+
+      // Asuetos oficiales de Guatemala (Sep–Nov 2026) y días de lluvia
+      const HOLIDAYS_GT = new Set(['2026-09-15', '2026-10-20', '2026-11-01']);
+      const RAIN_DAYS = new Set([2, 11, 16, 26, 27, 34, 41, 48, 55, 62, 74, 83]);
+
+      // Librería extensa de mensajes cómicos por área (16 por cada área = 48 mensajes + eventos GT)
+      const TICKET_MESSAGES = {
+        QUEJAS: [
+          'Un celular llamó llorando: su humano tiene 87 pestañas de Chrome abiertas y 2% de batería.',
+          'Una laptop reporta asfixia: su humano la dejó sobre el edredón tapando los ventiladores.',
+          'Un teclado mecánico denuncia golpes violentos durante una reunión de Zoom que pudo ser un correo.',
+          'Una cámara de teléfono se queja: el humano tomó 412 fotos idénticas de un plato de chuchitos.',
+          'Una PC lleva 14 meses rogando que instalen Windows Update y el humano sigue dando "Recordar mañana".',
+          'Un smartphone denuncia abuso: lo usan con el cable doblado en ángulo de 90 grados para que cargue.',
+          'Una refrigeradora reporta crisis existencial: el humano la abrió 11 veces en una hora sin sacar nada.',
+          'Un smartwatch se queja porque su humano dijo "el lunes empiezo la dieta" por decimoctava vez.',
+          'Un mouse inalámbrico denuncia que lo golpean contra la mesa cuando se le acaba la pila.',
+          'Un televisor 4K reporta estar reproduciendo Netflix para un humano que lleva 3 horas roncando.',
+          'Un cargador USB-C denuncia que lo desconectan jalándolo del cable y no del conector.',
+          'Una tablet escolar se queja de tener las huellas dactilares cubiertas de salsa de tomate.',
+          'Un disco duro al 99.8% implora que borren los 15,000 memes de Piolín de WhatsApp.',
+          'Unos audífonos Bluetooth reportan que el humano los metió a la lavadora "por accidente".',
+          'Un monitor ultrawide se queja de que solo lo usan para tener Excel abierto en una esquina.',
+          'Un celular reporta trauma: su humano lo llevó al baño y casi lo deja caer en la taza.'
+        ],
+        SOPORTE: [
+          'Urgente: humano no durmió bien y presenta 500ms de lag mental al responder correos.',
+          'Alerta térmica: humano olvidó tomar agua por 6 horas y está funcionando a base de puro café frío.',
+          'Un router pide soporte: su humano intenta arreglar el Wi-Fi mirándolo fijamente con cara de enojo.',
+          'Ticket nivel 2: el humano escribió mal su contraseña 5 veces con Bloq Mayús activado y culpa al sistema.',
+          'Diagnóstico crítico: humano requiere parche urgente de cafeína versión 2.0 antes de la junta de las 10:00.',
+          'Una cafetera solicita reinicio para su humano: le echó sal al café en vez de azúcar.',
+          'Un calendario digital reporta bucle infinito: el humano pospone la misma tarea desde hace 3 semanas.',
+          'Soporte remoto: humano buscó "Google" dentro de la barra de búsqueda de Google.',
+          'Un GPS pide auxilio: el humano ignoró "gire a la derecha" y ahora está perdido en Carretera a El Salvador.',
+          'Error de memoria RAM humana: entró a la cocina y olvidó completamente a qué iba.',
+          'Un Excel reporta que el humano sumó una columna con calculadora de mano y escribió el resultado.',
+          'Una app de notas avisa que el humano guardó su clave en un archivo llamado "claves_secretas_final_v2.txt".',
+          'Humano en modo avión mental: lleva 20 minutos mirando la pantalla sin mover el cursor.',
+          'Un microondas reporta que el humano metió la taza sin agua para hacer té.',
+          'Soporte urgente: el humano intenta hacer zoom con dos dedos en una hoja de papel impresa.',
+          'Alerta de batería humana al 5%: el sujeto bosteza cada 12 segundos y responde "sí, ajá" a todo.'
+        ],
+        REEMPLAZO: [
+          'Una laptop bañada en café exige reemplazo inmediato por un humano que sí lea los manuales.',
+          'Un microondas solicita traslado: está harto de que abran la puerta a los 0:01 y dejen el reloj parpadeando.',
+          'Una impresora pide cambio de dueño: el humano sigue sacudiendo el tóner como si fuera maraca.',
+          'Una Roomba traumatizada exige cambio de casa tras sobrevivir a un campo minado de piezas de LEGO.',
+          'Un despertador tramita orden de alejamiento: recibió 12 golpes de "Snooze" en una sola mañana.',
+          'Una licuadora pide garantía: su humano intentó moler hielo sin ponerle la tapa.',
+          'Un control remoto solicita nuevo hogar: lleva 4 meses atrapado entre los cojines del sillón.',
+          'Una consola retro exige reubicación: su humano le sopla a los cartuchos como si fuera 1994.',
+          'Una tostadora pide divorcio: el humano siempre mete pan congelado y luego se queja de que sale crudo.',
+          'Un ventilador de torre solicita cambio de oficina: lo tienen prendido desde 2021 sin limpiarle el polvo.',
+          'Una báscula inteligente pide transferencia: su humano la patea cada vez que le dice la verdad.',
+          'Un escáner de oficina exige cambio de usuario: le pusieron hojas con grapas por tercera vez hoy.',
+          'Una silla ergonómica pide jubilación anticipada: el humano se sienta chueco como camarón.',
+          'Un celular plegable exige nuevo dueño: lo abren y cierran 300 veces al día por pura ansiedad.',
+          'Una cafetera espresso pide cambio de casa: su humano la usa solo para calentar agua de sopa instantánea.',
+          'Un proyector pide traslado: el humano sigue tapando el lente mientras señala la presentación.'
+        ],
+        EVENTO_GT: {
+          Lunes: '📅 Lunes en Guatemala (+20% vol): Despertadores y cafeteras colapsan las líneas pidiendo auxilio.',
+          Quincena: '💸 ¡Día de Quincena (+35% vol)! Celulares saturados bloqueando compras impulsivas a las 2:00 AM.',
+          Lluvia: '🌧️ Aguacero y tráfico en Calzada Roosevelt (+10% Shrinkage): varios robots llegaron tarde al turno.',
+          Asueto: '🇬🇹 Asueto Nacional (-25% vol): los humanos descansan y las colas respiran tranquilas.',
+          Vacaciones: '🏖️ Ciclo de Vacaciones (-15% plantilla / +15% Shrinkage): robots recargando batería en el Puerto.',
+          Normal: '✅ Operación estable en Guatemala Core. Tráfico de tickets dentro de parámetros normales.'
+        }
+      };
+
+      // =========================================================================
+      // 2. ESTADO GLOBAL DEL JUEGO Y DEL TEMPORIZADOR
+      // =========================================================================
+      function createInitialState() {
+        return {
+          dayNumber: 0,
+          budget: 50000,
+          lastBudgetDelta: 0,
+          unassignedAgents: 0,
+          trainingLevel: 0,
+          trainingShrinkageTomorrow: false,
+          overtimeActive: false,
+          biPoints: 0,
+          reportsCount: 0,
+          daysSinceExport: 0,
+          lastGlobalSla: null,
+          lastShrinkagePct: 12.0,
+          lastActiveAgents: 53,
+          lastEventName: 'Normal',
+          isVacationToday: false,
+          isBankrupt: false,
+          queues: [
+            {
+              id: 'quejas',
+              name: 'Quejas de Humanos',
+              shortName: 'QUEJAS DE HUMANOS',
+              camId: 'CAM-01',
+              agents: 20,
+              baseCalls: 740,
+              baseAht: 240,
+              rateInSla: 8.00,
+              rateOutSla: 2.80,
+              lastCalls: 740,
+              lastAht: 240,
+              lastShrinkage: 12.0,
+              lastOccupancy: 78.0,
+              lastSla: 86.0,
+              lastStatus: 'OPTIMO'
+            },
+            {
+              id: 'soporte',
+              name: 'Soporte Técnico de Humanos',
+              shortName: 'SOPORTE TÉCNICO',
+              camId: 'CAM-02',
+              agents: 20,
+              baseCalls: 490,
+              baseAht: 420,
+              rateInSla: 13.00,
+              rateOutSla: 4.50,
+              lastCalls: 490,
+              lastAht: 420,
+              lastShrinkage: 12.0,
+              lastOccupancy: 81.5,
+              lastSla: 83.0,
+              lastStatus: 'OPTIMO'
+            },
+            {
+              id: 'reemplazo',
+              name: 'Reemplazo de Usuario',
+              shortName: 'REEMPLAZO DE USUARIO',
+              camId: 'CAM-03',
+              agents: 20,
+              baseCalls: 600,
+              baseAht: 300,
+              rateInSla: 9.50,
+              rateOutSla: 3.20,
+              lastCalls: 600,
+              lastAht: 300,
+              lastShrinkage: 12.0,
+              lastOccupancy: 79.0,
+              lastSla: 85.0,
+              lastStatus: 'OPTIMO'
+            }
+          ],
+          history: [],
+          logs: [
+            {
+              tag: 'EVENTO GT',
+              time: '2026-09-01 08:00',
+              text: 'BotCare GT Operations Core en línea. 60 robots con diadema listos en sus estaciones.',
+              pointsDelta: 0
+            }
+          ]
+        };
+      }
+
+      let state = createInitialState();
+
+      const timer = {
+        durationSec: 20,
+        remainingMs: 20000,
+        currentHourIdx: 0,
+        lastLoggedHourIdx: -1,
+        running: true,
+        intervalId: null
+      };
+
+      const camState = {
+        selected: 'quejas',
+        frame: 0
+      };
+
+      // =========================================================================
+      // 3. UTILIDADES DE FECHAS, FORMATO, RANGO Y EVENTOS
+      // =========================================================================
+      function getDateForDay(dayNum) {
+        const d = new Date(START_DATE.getTime());
+        d.setDate(d.getDate() + Math.max(0, dayNum - 1));
+        return d;
+      }
+
+      function formatDateISO(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function formatGTQ(amount) {
+        const sign = amount < 0 ? '-' : '';
+        return `${sign}Q ${Math.abs(Math.round(amount)).toLocaleString('en-US')}`;
+      }
+
+      function getTotalScheduledAgents() {
+        return state.queues.reduce((acc, q) => acc + q.agents, 0) + state.unassignedAgents;
+      }
+
+      function getRank(points) {
+        if (points >= 2500) return 'VP of BotOps';
+        if (points >= 1200) return 'BI Lead';
+        if (points >= 500) return 'WFM Specialist';
+        return 'Junior BI';
+      }
+
+      function getDemandGrowthMult(dayNum) {
+        const weeks = Math.floor(Math.max(0, dayNum - 1) / 7);
+        return 1 + weeks * 0.06; // +6% demanda cada semana
+      }
+
+      function getEventForDay(dayNum) {
+        const dateObj = getDateForDay(dayNum);
+        const dateStr = formatDateISO(dateObj);
+        const dom = dateObj.getDate();
+        const dow = dateObj.getDay();
+
+        // Ciclo de vacaciones: cada 14 días a partir del día 10, durante 3 días (-15% plantilla / +15% Shrinkage)
+        const isVacation = dayNum >= 10 && ((dayNum - 10) % 14) < 3;
+
+        let name = 'Normal';
+        let baseEventKey = 'Normal';
+        let volMult = 1.0;
+        let reemplazoExtraMult = 1.0;
+        let extraShrinkage = 0.0;
+        let isCrisis = false;
+
+        if (HOLIDAYS_GT.has(dateStr)) {
+          name = 'Asueto';
+          baseEventKey = 'Asueto';
+          volMult = 0.75;
+        } else if (dom === 15 || dom === 30) {
+          name = 'Quincena';
+          baseEventKey = 'Quincena';
+          volMult = 1.35;
+          reemplazoExtraMult = 1.12;
+          isCrisis = true;
+        } else if (RAIN_DAYS.has(dayNum)) {
+          name = 'Lluvia';
+          baseEventKey = 'Lluvia';
+          volMult = 1.06;
+          extraShrinkage = 0.10;
+          isCrisis = true;
+        } else if (dow === 1) {
+          name = 'Lunes';
+          baseEventKey = 'Lunes';
+          volMult = 1.20;
+        } else if (dow === 0 || dow === 6) {
+          volMult = 0.88;
+        }
+
+        if (isVacation) {
+          extraShrinkage += 0.15;
+          isCrisis = true;
+          name = name === 'Normal' ? 'Vacaciones' : `${name} + Vacaciones`;
+          if (baseEventKey === 'Normal') baseEventKey = 'Vacaciones';
+        }
+
+        return { name, baseEventKey, volMult, reemplazoExtraMult, extraShrinkage, isCrisis, isVacation, dateStr };
+      }
+
+      function pickRandom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function addLog(tag, timeLabel, text, pointsDelta) {
+        state.logs.unshift({ tag, time: timeLabel, text, pointsDelta: pointsDelta || 0 });
+        if (state.logs.length > 90) state.logs.pop();
+      }
+
+      let toastTimeout = null;
+      function showToast(message, type) {
+        const bar = document.getElementById('toast-bar');
+        const msg = document.getElementById('toast-msg');
+        msg.textContent = message;
+
+        bar.classList.remove('hidden', 'border-[#3fb950]', 'border-[#d29922]', 'border-[#f85149]', 'border-[#58a6ff]', 'text-[#3fb950]', 'text-[#d29922]', 'text-[#f85149]', 'text-[#58a6ff]');
+        if (type === 'success') bar.classList.add('border-[#3fb950]', 'text-[#3fb950]');
+        else if (type === 'warn') bar.classList.add('border-[#d29922]', 'text-[#d29922]');
+        else if (type === 'error') bar.classList.add('border-[#f85149]', 'text-[#f85149]');
+        else bar.classList.add('border-[#58a6ff]', 'text-[#58a6ff]');
+
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => bar.classList.add('hidden'), 4200);
+      }
+
+      // =========================================================================
+      // 4. MOTOR DE SIMULACIÓN WFM (INTRADAY POR HORA + ECONOMÍA ESCALABLE)
+      // =========================================================================
+      function triggerBankruptcy() {
+        state.isBankrupt = true;
+        timer.running = false;
+        const avgSla = state.history.length > 0
+          ? (state.history.reduce((a, r) => a + r.sla_pct, 0) / state.history.length).toFixed(1) + '%'
+          : '--.-%';
+
+        document.getElementById('go-days').textContent = state.dayNumber;
+        document.getElementById('go-budget').textContent = formatGTQ(state.budget);
+        document.getElementById('go-points').textContent = `${state.biPoints.toLocaleString('en-US')} pts`;
+        document.getElementById('go-rank').textContent = getRank(state.biPoints);
+        document.getElementById('go-sla').textContent = avgSla;
+        document.getElementById('bankruptcy-modal').classList.remove('hidden');
+      }
+
+      function simulateOneDay(isAutoSim) {
+        if (state.isBankrupt) return false;
+
+        state.dayNumber += 1;
+        state.daysSinceExport += 1;
+
+        const eventInfo = getEventForDay(state.dayNumber);
+        const dateStr = eventInfo.dateStr;
+        const growthMult = getDemandGrowthMult(state.dayNumber);
+        state.lastEventName = eventInfo.name;
+        state.isVacationToday = eventInfo.isVacation;
+
+        // Shrinkage diario
+        let shrinkage = 0.10 + Math.random() * 0.04 + eventInfo.extraShrinkage;
+        if (state.trainingShrinkageTomorrow) {
+          shrinkage += 0.10;
+          state.trainingShrinkageTomorrow = false;
+        }
+        shrinkage = Math.min(0.48, Math.max(0.05, shrinkage));
+        const shrinkagePct = Number((shrinkage * 100).toFixed(1));
+        state.lastShrinkagePct = shrinkagePct;
+
+        const overtimeMult = state.overtimeActive ? 1.20 : 1.0;
+        const ahtReductionMult = Math.pow(0.95, state.trainingLevel);
+
+        let totalOffered = 0;
+        let totalInSla = 0;
+        let totalActiveAgents = 0;
+        let dailyRevenue = 0;
+        let dailySlaPenalties = 0;
+        let dailyPoints = 0;
+
+        if (state.overtimeActive && (eventInfo.isCrisis || eventInfo.name === 'Lunes')) {
+          dailyPoints += 75;
+        }
+
+        const hourlyDayRows = [];
+
+        for (const q of state.queues) {
+          const scheduled = q.agents;
+          const activeAgents = Math.max(0, Number((scheduled * (1 - shrinkage)).toFixed(1)));
+          totalActiveAgents += activeAgents;
+
+          const qMult = q.id === 'reemplazo' ? eventInfo.volMult * eventInfo.reemplazoExtraMult : eventInfo.volMult;
+          const dailyForecast = Math.max(60, Math.round(q.baseCalls * growthMult * qMult));
+
+          let qOfferedSum = 0;
+          let qAnsweredSum = 0;
+          let qInSlaSum = 0;
+          let qAbandonedSum = 0;
+          let qAhtWeighted = 0;
+          let qOccSum = 0;
+
+          const hourlyCapSec = (activeAgents * (EFFECTIVE_SHIFT_SEC / 12)) * overtimeMult;
+
+          for (const slot of INTRADAY_HOURS) {
+            const weight = slot.mult / INTRADAY_WEIGHT_SUM;
+            const hrForecast = Math.max(4, Math.round(dailyForecast * weight));
+            const hrNoise = 0.90 + Math.random() * 0.20;
+            const hrOffered = Math.max(4, Math.round(hrForecast * hrNoise));
+
+            const hrAht = Math.max(90, Math.round(q.baseAht * ahtReductionMult * (0.95 + Math.random() * 0.10)));
+            // Desglose matemático exacto: talk_time_seg + hold_time_seg + acw_seg === aht_seg
+            const holdTime = Math.round(hrAht * (0.10 + Math.random() * 0.07));
+            const acwTime = Math.round(hrAht * (0.12 + Math.random() * 0.08));
+            const talkTime = hrAht - holdTime - acwTime;
+
+            const hrWorkloadSec = hrOffered * hrAht;
+            const hrReqAgents = Math.max(1, Math.ceil(hrWorkloadSec / ((EFFECTIVE_SHIFT_SEC / 12) * 0.80)));
+
+            const rawOcc = hourlyCapSec > 0 ? (hrWorkloadSec / hourlyCapSec) * 100 : 100;
+            const hrOcc = Number(Math.min(100, Math.max(0, rawOcc)).toFixed(1));
+
+            const loadRatio = hourlyCapSec > 0 ? hrWorkloadSec / hourlyCapSec : 2.0;
+            let hrSla;
+            if (loadRatio <= 0.72) {
+              hrSla = 94 + Math.random() * 5;
+            } else if (loadRatio <= 0.85) {
+              hrSla = 82 + (0.85 - loadRatio) * 92 + (Math.random() * 3 - 1.5);
+            } else if (loadRatio <= 1.0) {
+              hrSla = 58 + (1.0 - loadRatio) * 160 + (Math.random() * 4 - 2);
+            } else {
+              hrSla = Math.max(18, 58 - (loadRatio - 1.0) * 85 + (Math.random() * 4 - 2));
+            }
+            hrSla = Number(Math.min(99.5, Math.max(12, hrSla)).toFixed(1));
+
+            let hrAsa;
+            if (hrSla >= 90) hrAsa = Math.round(5 + Math.random() * 7);
+            else if (hrSla >= 80) hrAsa = Math.round(12 + (90 - hrSla) * 1.1 + Math.random() * 4);
+            else hrAsa = Math.round(24 + (80 - hrSla) * 2.0 + Math.random() * 8);
+
+            const abandonRate = Math.min(0.40, Math.max(0.01, ((100 - hrSla) / 100) * 0.30));
+            const hrAnswered = Math.max(0, Math.min(hrOffered, Math.round(hrOffered * (1 - abandonRate))));
+            const hrAbandoned = hrOffered - hrAnswered;
+            const hrInSla = Math.max(0, Math.min(hrAnswered, Math.round(hrOffered * (hrSla / 100))));
+
+            let hrStatus = 'OPTIMO';
+            if (hrSla < 80) hrStatus = 'UNDERSTAFFED';
+            else if (hrOcc >= 88) hrStatus = 'BURNOUT_RISK';
+            else if (hrOcc < 65) hrStatus = 'OVERSTAFFED';
+
+            qOfferedSum += hrOffered;
+            qAnsweredSum += hrAnswered;
+            qInSlaSum += hrInSla;
+            qAbandonedSum += hrAbandoned;
+            qAhtWeighted += hrAht * hrOffered;
+            qOccSum += hrOcc;
+
+            hourlyDayRows.push({
+              fecha: dateStr,
+              dia_operacion: state.dayNumber,
+              hora: slot.hour,
+              franja_intraday: slot.band,
+              cola: q.name,
+              llamadas_pronosticadas: hrForecast,
+              llamadas_ofrecidas: hrOffered,
+              llamadas_contestadas: hrAnswered,
+              llamadas_en_sla: hrInSla,
+              llamadas_abandonadas: hrAbandoned,
+              agentes_requeridos: hrReqAgents,
+              agentes_programados: scheduled,
+              agentes_activos: activeAgents,
+              asa_seg: hrAsa,
+              aht_seg: hrAht,
+              talk_time_seg: talkTime,
+              hold_time_seg: holdTime,
+              acw_seg: acwTime,
+              shrinkage_pct: shrinkagePct,
+              occupancy_pct: hrOcc,
+              sla_pct: hrSla,
+              estado_auditoria: hrStatus,
+              evento_dia: eventInfo.name,
+              presupuesto_gtq: 0
+            });
+          }
+
+          const qDailySla = qOfferedSum > 0 ? Number(((qInSlaSum / qOfferedSum) * 100).toFixed(1)) : 0;
+          const qDailyOcc = Number((qOccSum / INTRADAY_HOURS.length).toFixed(1));
+          const qDailyAht = qOfferedSum > 0 ? Math.round(qAhtWeighted / qOfferedSum) : q.baseAht;
+
+          let status = 'OPTIMO';
+          if (qDailySla < 80) {
+            status = 'UNDERSTAFFED';
+            dailyPoints -= 30;
+            // Multa moderada y justa cuando el SLA baja de 80%
+            dailySlaPenalties += Math.round((80 - qDailySla) * 28);
+          } else if (qDailyOcc >= 88) {
+            status = 'BURNOUT_RISK';
+            dailyPoints -= 30;
+          } else if (qDailyOcc < 65) {
+            status = 'OVERSTAFFED';
+            dailyPoints -= 15;
+          } else {
+            status = 'OPTIMO';
+            dailyPoints += 50;
+          }
+
+          // Ingresos diferenciados por cola (modelo BPO escalable y rentable)
+          const lateAnswered = Math.max(0, qAnsweredSum - qInSlaSum);
+          dailyRevenue += (qInSlaSum * q.rateInSla) + (lateAnswered * q.rateOutSla) - (qAbandonedSum * PENALTY_ABANDONED_CALL);
+
+          q.lastCalls = qOfferedSum;
+          q.lastAht = qDailyAht;
+          q.lastShrinkage = shrinkagePct;
+          q.lastOccupancy = qDailyOcc;
+          q.lastSla = qDailySla;
+          q.lastStatus = status;
+
+          totalOffered += qOfferedSum;
+          totalInSla += qInSlaSum;
+        }
+
+        const globalSla = totalOffered > 0 ? Number(((totalInSla / totalOffered) * 100).toFixed(1)) : 0;
+        state.lastGlobalSla = globalSla;
+        state.lastActiveAgents = Math.round(totalActiveAgents);
+
+        if (eventInfo.isCrisis && globalSla >= 80) {
+          dailyPoints += 100;
+        }
+
+        const payroll = getTotalScheduledAgents() * DAILY_SALARY_PER_AGENT;
+        let netBudgetDelta = Math.round(dailyRevenue - payroll - dailySlaPenalties);
+
+        // Mora de Auditoría BI progresiva (Día 8+ sin descargar CSV)
+        if (!isAutoSim && state.daysSinceExport >= 8) {
+          const overdue = state.daysSinceExport - 7;
+          const fineMoney = 1200 * overdue;
+          const finePts = 20 * overdue;
+          netBudgetDelta -= fineMoney;
+          dailyPoints -= finePts;
+          addLog(
+            'EVENTO GT',
+            `${dateStr} 19:00`,
+            `⚠️ MORA BI (Día ${state.daysSinceExport} sin CSV): Multa de -${formatGTQ(fineMoney)} y -${finePts} pts BI.`,
+            -finePts
+          );
+        }
+
+        state.budget += netBudgetDelta;
+        state.lastBudgetDelta = netBudgetDelta;
+        state.biPoints = Math.max(0, state.biPoints + dailyPoints);
+
+        for (const row of hourlyDayRows) {
+          row.presupuesto_gtq = Math.round(state.budget);
+          state.history.push(row);
+        }
+
+        state.overtimeActive = false;
+
+        // Registrar resumen del día + un ticket divertido del área con mayor presión
+        const evMsg = TICKET_MESSAGES.EVENTO_GT[eventInfo.baseEventKey] || TICKET_MESSAGES.EVENTO_GT.Normal;
+        addLog('EVENTO GT', `${dateStr} 19:00`, `Día ${state.dayNumber} (${eventInfo.name}) | SLA ${globalSla}% | Neto ${netBudgetDelta >= 0 ? '+' : ''}${formatGTQ(netBudgetDelta)} — ${evMsg}`, dailyPoints);
+
+        const areas = ['QUEJAS', 'SOPORTE', 'REEMPLAZO'];
+        const chosenArea = pickRandom(areas);
+        addLog(chosenArea, `${dateStr} 19:00`, pickRandom(TICKET_MESSAGES[chosenArea]), 0);
+
+        if (state.budget < 0) {
+          triggerBankruptcy();
+        }
+
+        if (!isAutoSim && !state.isBankrupt) {
+          timer.remainingMs = timer.durationSec * 1000;
+          timer.currentHourIdx = 0;
+          timer.lastLoggedHourIdx = -1;
+        }
+
+        return true;
+      }
+
+      // =========================================================================
+      // 5. ACCIONES DEL WFM MANAGER Y EXPORTACIÓN BI
+      // =========================================================================
+      function moveAgent(queueId, delta) {
+        if (state.isBankrupt) return;
+        const q = state.queues.find((item) => item.id === queueId);
+        if (!q) return;
+
+        if (delta > 0) {
+          if (state.unassignedAgents <= 0) {
+            showToast('No tienes robots sin asignar. Presiona "Contratar (+5 Agentes)" o quita de otra cola.', 'warn');
+            return;
+          }
+          const toAdd = Math.min(delta, state.unassignedAgents);
+          q.agents += toAdd;
+          state.unassignedAgents -= toAdd;
+        } else if (delta < 0) {
+          const removable = Math.max(0, q.agents - 5);
+          if (removable <= 0) {
+            showToast('Cada cola requiere un mínimo de 5 agentes asignados.', 'warn');
+            return;
+          }
+          const toRemove = Math.min(Math.abs(delta), removable);
+          q.agents -= toRemove;
+          state.unassignedAgents += toRemove;
+        }
+        render();
+      }
+
+      function hireAgents() {
+        if (state.isBankrupt) return;
+        const cost = 3000;
+        if (state.budget < cost) {
+          showToast('Presupuesto insuficiente para contratar (cuesta Q 3,000).', 'error');
+          return;
+        }
+        state.budget -= cost;
+        state.unassignedAgents += 5;
+        addLog('EVENTO GT', `${formatDateISO(getDateForDay(Math.max(1, state.dayNumber)))}`, '🤖 Contratados +5 robots (+5 sin asignar). Asígnalos en la tabla de colas.', 0);
+        showToast('🤖 +5 agentes contratados. Usa [+] o [+5] en la tabla para asignarlos.', 'success');
+        render();
+      }
+
+      function fireAgents() {
+        if (state.isBankrupt) return;
+        const cost = 2500;
+        if (getTotalScheduledAgents() - 5 < 15) {
+          showToast('Mínimo operativo: 15 agentes totales (5 por cola).', 'warn');
+          return;
+        }
+        if (state.budget < cost) {
+          showToast('Presupuesto insuficiente para indemnización (cuesta Q 2,500).', 'error');
+          return;
+        }
+
+        let toCut = 5;
+        if (state.unassignedAgents > 0) {
+          const cutU = Math.min(toCut, state.unassignedAgents);
+          state.unassignedAgents -= cutU;
+          toCut -= cutU;
+        }
+        while (toCut > 0) {
+          const sorted = [...state.queues].sort((a, b) => b.agents - a.agents);
+          if (sorted[0].agents <= 5) break;
+          sorted[0].agents -= 1;
+          toCut -= 1;
+        }
+
+        state.budget -= cost;
+        addLog('EVENTO GT', `${formatDateISO(getDateForDay(Math.max(1, state.dayNumber)))}`, '📉 Recorte de -5 agentes aplicado (-Q 750/día en nómina).', 0);
+        showToast('📉 -5 agentes recortados. Ahorras Q 750 diarios en nómina.', 'info');
+        render();
+      }
+
+      function trainAgents() {
+        if (state.isBankrupt) return;
+        const cost = 3500;
+        if (state.budget < cost) {
+          showToast('Presupuesto insuficiente para capacitar (cuesta Q 3,500).', 'error');
+          return;
+        }
+        state.budget -= cost;
+        state.trainingLevel += 1;
+        state.trainingShrinkageTomorrow = true;
+
+        let pts = 0;
+        let bonusText = '';
+        if (state.lastGlobalSla === null || state.lastGlobalSla >= 80) {
+          pts = 75;
+          state.biPoints += pts;
+          bonusText = ' (+75 pts BI)';
+        }
+        addLog('EVENTO GT', `${formatDateISO(getDateForDay(Math.max(1, state.dayNumber)))}`, `🎓 Capacitación Nv. ${state.trainingLevel}: -5% AHT permanente (+10% Shrinkage mañana).${bonusText}`, pts);
+        showToast(`🎓 Capacitación Nivel ${state.trainingLevel} aplicada.${bonusText}`, 'success');
+        render();
+      }
+
+      function activateOvertime() {
+        if (state.isBankrupt) return;
+        const cost = 2800;
+        if (state.overtimeActive) {
+          showToast('El Overtime ya está activo para el próximo turno.', 'warn');
+          return;
+        }
+        if (state.budget < cost) {
+          showToast('Presupuesto insuficiente para Overtime (cuesta Q 2,800).', 'error');
+          return;
+        }
+        state.budget -= cost;
+        state.overtimeActive = true;
+        addLog('EVENTO GT', `${formatDateISO(getDateForDay(Math.max(1, state.dayNumber)))}`, '⚡ Overtime activado (+20% capacidad efectiva para el próximo turno).', 0);
+        showToast('⚡ Overtime activado (+20% capacidad).', 'success');
+        render();
+      }
+
+      function getWeeklyAverageSla() {
+        if (state.history.length === 0) return null;
+        const recent = state.history.slice(-252); // Últimos 7 días (36 filas/día)
+        const sum = recent.reduce((acc, r) => acc + r.sla_pct, 0);
+        return Number((sum / recent.length).toFixed(1));
+      }
+
+      function triggerDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportCSV() {
+        if (state.history.length === 0) {
+          showToast('Aún no hay datos. Avanza al menos 1 día o usa Auto-Simular 90 Días.', 'warn');
+          return;
+        }
+
+        const headers = [
+          'fecha', 'dia_operacion', 'hora', 'franja_intraday', 'cola',
+          'llamadas_pronosticadas', 'llamadas_ofrecidas', 'llamadas_contestadas',
+          'llamadas_en_sla', 'llamadas_abandonadas', 'agentes_requeridos',
+          'agentes_programados', 'agentes_activos', 'asa_seg', 'aht_seg',
+          'talk_time_seg', 'hold_time_seg', 'acw_seg', 'shrinkage_pct',
+          'occupancy_pct', 'sla_pct', 'estado_auditoria', 'evento_dia', 'presupuesto_gtq'
+        ];
+
+        const lines = [headers.join(',')];
+        for (const r of state.history) {
+          const vals = headers.map((h) => {
+            const v = r[h];
+            if (typeof v === 'string' && (v.includes(',') || v.includes('"'))) {
+              return `"${v.replace(/"/g, '""')}"`;
+            }
+            return v;
+          });
+          lines.push(vals.join(','));
+        }
+
+        const csvContent = '\uFEFF' + lines.join('\n');
+        const filename = `botcare_gt_wfm_intraday_dia_${state.dayNumber}.csv`;
+        triggerDownload(csvContent, filename, 'text/csv;charset=utf-8;');
+
+        state.reportsCount += 1;
+        let ptsAwarded = 0;
+        if (!state.isBankrupt && state.daysSinceExport >= 5) {
+          ptsAwarded = 150;
+          const weeklySla = getWeeklyAverageSla();
+          if (weeklySla !== null && weeklySla >= 80) ptsAwarded += 50;
+          state.biPoints += ptsAwarded;
+          addLog(
+            'EVENTO GT',
+            `${formatDateISO(getDateForDay(Math.max(1, state.dayNumber)))}`,
+            `📥 CSV Intraday descargado (${state.history.length} filas). Auditoría BI al día (+${ptsAwarded} pts BI).`,
+            ptsAwarded
+          );
+          showToast(`📥 CSV descargado (${state.history.length} filas). +${ptsAwarded} pts BI.`, 'success');
+        } else {
+          showToast(`📥 CSV Intraday descargado (${state.history.length} filas, UTF-8 BOM).`, 'info');
+        }
+
+        state.daysSinceExport = 0;
+        render();
+      }
+
+      function exportJSON() {
+        if (state.history.length === 0) {
+          showToast('Aún no hay datos para exportar a JSON.', 'warn');
+          return;
+        }
+        const payload = {
+          proyecto: 'BotCare GT — WFM & BI Hub',
+          fecha_exportacion: new Date().toISOString(),
+          dias_simulados: state.dayNumber,
+          presupuesto_gtq: Math.round(state.budget),
+          puntos_bi: state.biPoints,
+          rango_bi: getRank(state.biPoints),
+          sla_ultimo_dia: state.lastGlobalSla,
+          total_filas_intraday: state.history.length,
+          registros: state.history
+        };
+        triggerDownload(JSON.stringify(payload, null, 2), `botcare_gt_resumen_dia_${state.dayNumber}.json`, 'application/json');
+        showToast('📦 Resumen JSON exportado correctamente.', 'info');
+      }
+
+      // =========================================================================
+      // 6. TEMPORIZADOR AUTOMÁTICO + TICKETS CÓMICOS EN VIVO POR HORA INTRADAY
+      // =========================================================================
+      function updateTimerUI() {
+        const totalMs = timer.durationSec * 1000;
+        const remSec = Math.ceil(timer.remainingMs / 1000);
+        const mins = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const secs = String(remSec % 60).padStart(2, '0');
+        document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+
+        const pct = Math.max(0, Math.min(100, (timer.remainingMs / totalMs) * 100));
+        const bar = document.getElementById('timer-progress');
+        bar.style.width = `${pct}%`;
+        bar.className = `h-full transition-all duration-200 ${state.isBankrupt ? 'bg-[#f85149]' : (timer.running ? 'bg-[#58a6ff]' : 'bg-[#484f58]')}`;
+
+        const elapsedRatio = Math.max(0, Math.min(0.999, 1 - (timer.remainingMs / totalMs)));
+        timer.currentHourIdx = Math.floor(elapsedRatio * INTRADAY_HOURS.length);
+        const slot = INTRADAY_HOURS[timer.currentHourIdx];
+
+        document.getElementById('res-intraday-clock').textContent = slot.hour;
+        const bandEl = document.getElementById('res-intraday-band');
+        bandEl.textContent = slot.band;
+        bandEl.className = `font-mono-num text-[11px] mt-0.5 ${slot.mult >= 1.2 ? 'text-[#d29922] font-semibold' : (slot.mult <= 0.8 ? 'text-[#58a6ff]' : 'text-[#c9d1d9]')}`;
+
+        const curDateStr = formatDateISO(getDateForDay(Math.max(1, state.dayNumber)));
+        document.getElementById('cam-live-clock').textContent = `${curDateStr} ${slot.hour}:00 GT`;
+        document.getElementById('hud-cam-hour').textContent = `${slot.hour} GT`;
+
+        // Inyectar un ticket divertido en vivo cada 3 horas simuladas (10:00, 13:00, 16:00)
+        if (timer.running && !state.isBankrupt && timer.currentHourIdx !== timer.lastLoggedHourIdx) {
+          timer.lastLoggedHourIdx = timer.currentHourIdx;
+          if (timer.currentHourIdx === 2 || timer.currentHourIdx === 5 || timer.currentHourIdx === 8) {
+            const areas = ['QUEJAS', 'SOPORTE', 'REEMPLAZO'];
+            const area = pickRandom(areas);
+            addLog(area, `${curDateStr} ${slot.hour}`, pickRandom(TICKET_MESSAGES[area]), 0);
+            renderLogs();
+          }
+        }
+
+        const btn = document.getElementById('btn-timer-toggle');
+        if (state.isBankrupt) {
+          btn.textContent = '💀 Detenido';
+          btn.disabled = true;
+        } else {
+          btn.disabled = false;
+          btn.textContent = timer.running ? '⏸ Pausar' : '▶ Reanudar';
+        }
+      }
+
+      function startAutoTimerLoop() {
+        if (timer.intervalId) clearInterval(timer.intervalId);
+        timer.intervalId = setInterval(() => {
+          if (!timer.running || state.isBankrupt) {
+            updateTimerUI();
+            return;
+          }
+          timer.remainingMs -= 200;
+          if (timer.remainingMs <= 0) {
+            timer.remainingMs = timer.durationSec * 1000;
+            timer.currentHourIdx = 0;
+            timer.lastLoggedHourIdx = -1;
+            if (simulateOneDay(false)) {
+              render();
+            }
+          }
+          updateTimerUI();
+        }, 200);
+      }
+
+      // =========================================================================
+      // 7. MOTOR PIXEL-ART CCTV (CON DIADEMA, OREJERAS Y MICRÓFONO LED)
+      // =========================================================================
+      function getQueueMood(q) {
+        const slot = INTRADAY_HOURS[timer.currentHourIdx] || INTRADAY_HOURS[0];
+        if (q.lastStatus === 'UNDERSTAFFED' || q.lastStatus === 'BURNOUT_RISK' || q.lastSla < 80 || q.lastOccupancy >= 88) {
+          return 'STRESS';
+        }
+        if (slot.mult >= 1.25 && q.lastOccupancy >= 80) {
+          return 'STRESS';
+        }
+        if (q.lastStatus === 'OVERSTAFFED' || q.lastOccupancy < 65) {
+          return 'RELAX';
+        }
+        return 'OPTIMO';
+      }
+
+      function drawRobotDesk(ctx, cx, cy, scale, mood, frame, deskIndex) {
+        const s = scale;
+        const bob = mood === 'STRESS'
+          ? Math.sin(frame * 0.48 + deskIndex) * 1.6 * s
+          : (mood === 'RELAX' ? Math.sin(frame * 0.08 + deskIndex) * 0.9 * s : Math.sin(frame * 0.22 + deskIndex) * 0.8 * s);
+
+        // Silla / respaldo
+        ctx.fillStyle = '#21262d';
+        ctx.fillRect(cx - 7 * s, cy - 10 * s, 14 * s, 12 * s);
+
+        // Cuerpo del robot
+        ctx.fillStyle = mood === 'STRESS' ? '#484f58' : '#30363d';
+        ctx.fillRect(cx - 5 * s, cy - 6 * s + bob * 0.4, 10 * s, 8 * s);
+
+        // Cabeza del robot
+        const headY = cy - 16 * s + bob;
+        ctx.fillStyle = '#8b949e';
+        ctx.fillRect(cx - 6 * s, headY, 12 * s, 9 * s);
+
+        // === DIADEMA (HEADSET) DE CALL CENTER ===
+        // 1. Arco superior metálico oscuro sobre la cabeza
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(cx - 7 * s, headY - 2.5 * s, 14 * s, 2 * s);
+        ctx.fillStyle = '#58a6ff'; // Detalle neón sutil en el arco
+        ctx.fillRect(cx - 4 * s, headY - 2.5 * s, 8 * s, 0.9 * s);
+
+        // 2. Orejeras (earcups) a ambos lados de la cabeza
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(cx - 8 * s, headY + 1.5 * s, 2.2 * s, 5.5 * s);
+        ctx.fillRect(cx + 5.8 * s, headY + 1.5 * s, 2.2 * s, 5.5 * s);
+        // Almohadillas internas de las orejeras
+        ctx.fillStyle = '#30363d';
+        ctx.fillRect(cx - 7.5 * s, headY + 2.5 * s, 1.2 * s, 3.5 * s);
+        ctx.fillRect(cx + 6.3 * s, headY + 2.5 * s, 1.2 * s, 3.5 * s);
+
+        // Visor / Ojos
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(cx - 4.5 * s, headY + 2 * s, 9 * s, 3.8 * s);
+        ctx.fillStyle = mood === 'STRESS' ? '#f85149' : (mood === 'RELAX' ? '#58a6ff' : '#3fb950');
+        ctx.fillRect(cx - 3.2 * s, headY + 3 * s, 2 * s, 2 * s);
+        ctx.fillRect(cx + 1.2 * s, headY + 3 * s, 2 * s, 2 * s);
+
+        // 3. Micrófono de brazo (boom mic) saliendo de la orejera derecha hacia la boca
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(cx + 1.5 * s, headY + 6.8 * s, 5 * s, 1.1 * s);
+        // Punta LED del micrófono (parpadea cuando está hablando)
+        const micTalking = (frame + deskIndex * 9) % 24 < 14;
+        ctx.fillStyle = mood === 'STRESS' ? '#f85149' : (micTalking ? '#3fb950' : '#58a6ff');
+        ctx.fillRect(cx + 0.3 * s, headY + 6.4 * s, 1.6 * s, 1.6 * s);
+
+        // Escritorio
+        ctx.fillStyle = '#21262d';
+        ctx.fillRect(cx - 12 * s, cy + 2 * s, 24 * s, 4 * s);
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(cx - 11 * s, cy + 6 * s, 3 * s, 7 * s);
+        ctx.fillRect(cx + 8 * s, cy + 6 * s, 3 * s, 7 * s);
+
+        // Monitor en el escritorio
+        ctx.fillStyle = '#30363d';
+        ctx.fillRect(cx - 6 * s, cy - 5 * s, 12 * s, 7 * s);
+        const screenColor = mood === 'STRESS'
+          ? ((frame + deskIndex * 7) % 14 < 7 ? '#f85149' : '#7f1d1d')
+          : (mood === 'RELAX' ? '#1f6feb' : '#3fb950');
+        ctx.fillStyle = screenColor;
+        ctx.fillRect(cx - 5 * s, cy - 4 * s, 10 * s, 5 * s);
+
+        // Detalles de estado: taza de aceite (RELAX) o chispas/gotas de sudor (STRESS)
+        if (mood === 'RELAX') {
+          ctx.fillStyle = '#d29922';
+          ctx.fillRect(cx + 7.5 * s, cy - 1 * s, 3 * s, 3 * s);
+        } else if (mood === 'STRESS' && (frame + deskIndex * 3) % 10 < 5) {
+          ctx.fillStyle = '#d29922';
+          ctx.fillRect(cx + 9 * s, headY - 2 * s, 2 * s, 2 * s);
+          ctx.fillStyle = '#58a6ff'; // Gota de sudor/aceite
+          ctx.fillRect(cx - 10 * s, headY + 1 * s, 1.8 * s, 2.5 * s);
+        }
+      }
+
+      function drawCamRoom(ctx, x, y, w, h, q, frame) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#161b22';
+        ctx.fillRect(x, y + h * 0.62, w, h * 0.38);
+
+        ctx.strokeStyle = '#30363d';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, y + h * 0.62);
+        ctx.lineTo(x + w, y + h * 0.62);
+        ctx.stroke();
+
+        const mood = getQueueMood(q);
+        if (mood === 'STRESS') {
+          const pulse = 0.08 + Math.abs(Math.sin(frame * 0.12)) * 0.14;
+          ctx.fillStyle = `rgba(248, 81, 73, ${pulse})`;
+          ctx.fillRect(x, y, w, h);
+        } else if (state.overtimeActive) {
+          ctx.fillStyle = 'rgba(210, 153, 34, 0.07)';
+          ctx.fillRect(x, y, w, h);
+        }
+
+        const desks = Math.max(2, Math.min(5, Math.ceil(q.agents / 5)));
+        const scale = Math.max(1.5, Math.min(3.1, w / (desks * 38)));
+        const spacing = w / (desks + 1);
+        const deskY = y + h * 0.65;
+
+        for (let i = 0; i < desks; i++) {
+          drawRobotDesk(ctx, x + spacing * (i + 1), deskY, scale, mood, frame, i);
+        }
+
+        if (camState.selected === 'all') {
+          ctx.fillStyle = 'rgba(0,0,0,0.75)';
+          ctx.fillRect(x + 6, y + 26, w - 12, 18);
+          ctx.fillStyle = mood === 'STRESS' ? '#f85149' : (mood === 'RELAX' ? '#58a6ff' : '#3fb950');
+          ctx.font = 'bold 10px "JetBrains Mono", monospace';
+          ctx.fillText(`${q.camId} ${q.lastSla}%`, x + 10, y + 38);
+        }
+
+        ctx.restore();
+      }
+
+      function renderLiveCamFrame() {
+        const canvas = document.getElementById('live-cam-canvas');
+        const container = document.getElementById('cctv-container');
+        if (!canvas || !container) return;
+
+        const rect = container.getBoundingClientRect();
+        const targetW = Math.max(300, Math.floor(rect.width));
+        const targetH = Math.max(180, Math.floor(rect.height));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
+        const ctx = canvas.getContext('2d');
+        camState.frame += 1;
+
+        if (state.isBankrupt) {
+          ctx.fillStyle = '#140507';
+          ctx.fillRect(0, 0, targetW, targetH);
+          for (let i = 0; i < 180; i++) {
+            const rx = Math.random() * targetW;
+            const ry = Math.random() * targetH;
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(248,81,73,0.45)' : 'rgba(255,255,255,0.12)';
+            ctx.fillRect(rx, ry, 4 + Math.random() * 14, 2);
+          }
+          ctx.fillStyle = '#f85149';
+          ctx.font = 'bold 18px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠ SISTEMA EMBARGADO POR BOTS ⚠', targetW / 2, targetH / 2);
+          ctx.textAlign = 'left';
+        } else if (camState.selected === 'all') {
+          const panelW = Math.floor(targetW / 3);
+          state.queues.forEach((q, idx) => {
+            drawCamRoom(ctx, idx * panelW, 0, idx === 2 ? targetW - panelW * 2 : panelW, targetH, q, camState.frame);
+            if (idx > 0) {
+              ctx.strokeStyle = '#30363d';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(idx * panelW, 0);
+              ctx.lineTo(idx * panelW, targetH);
+              ctx.stroke();
+            }
+          });
+        } else {
+          const q = state.queues.find((item) => item.id === camState.selected) || state.queues[0];
+          drawCamRoom(ctx, 0, 0, targetW, targetH, q, camState.frame);
+        }
+
+        requestAnimationFrame(renderLiveCamFrame);
+      }
+
+      // =========================================================================
+      // 8. RENDERIZADO DE LA INTERFAZ PRINCIPAL Y BITÁCORA
+      // =========================================================================
+      function getStatusBadge(status) {
+        if (status === 'OPTIMO') return '<span class="px-2 py-0.5 rounded bg-[#3fb950]/20 text-[#3fb950] border border-[#3fb950]/40 text-[10px] font-bold">OPTIMO</span>';
+        if (status === 'UNDERSTAFFED') return '<span class="px-2 py-0.5 rounded bg-[#f85149]/20 text-[#f85149] border border-[#f85149]/40 text-[10px] font-bold">UNDERSTAFFED</span>';
+        if (status === 'BURNOUT_RISK') return '<span class="px-2 py-0.5 rounded bg-[#d29922]/20 text-[#d29922] border border-[#d29922]/40 text-[10px] font-bold">BURNOUT_RISK</span>';
+        return '<span class="px-2 py-0.5 rounded bg-[#58a6ff]/20 text-[#58a6ff] border border-[#58a6ff]/40 text-[10px] font-bold">OVERSTAFFED</span>';
+      }
+
+      function renderLogs() {
+        const logContainer = document.getElementById('game-log');
+        logContainer.innerHTML = state.logs.map((entry) => {
+          let tagStyle = 'bg-[#f85149]/15 text-[#f85149] border-[#f85149]/40';
+          if (entry.tag === 'QUEJAS') tagStyle = 'bg-[#58a6ff]/15 text-[#58a6ff] border-[#58a6ff]/40';
+          else if (entry.tag === 'SOPORTE') tagStyle = 'bg-[#3fb950]/15 text-[#3fb950] border-[#3fb950]/40';
+          else if (entry.tag === 'REEMPLAZO') tagStyle = 'bg-[#d29922]/15 text-[#d29922] border-[#d29922]/40';
+
+          const ptsHtml = entry.pointsDelta !== 0
+            ? `<span class="${entry.pointsDelta > 0 ? 'text-[#3fb950]' : 'text-[#f85149]'} font-bold ml-1.5">[${entry.pointsDelta > 0 ? '+' : ''}${entry.pointsDelta} pts]</span>`
+            : '';
+
+          return `
+            <div class="px-2.5 py-1.5 rounded bg-[#0d1117] border border-[#30363d]/80 text-[#c9d1d9] leading-relaxed">
+              <span class="text-[#8b949e] mr-1">[${entry.time}]</span>
+              <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold mr-1.5 ${tagStyle}">[${entry.tag}]</span>
+              ${entry.text}${ptsHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function render() {
+        // 1. Recursos superiores
+        const budgetEl = document.getElementById('res-budget');
+        budgetEl.textContent = formatGTQ(state.budget);
+        budgetEl.className = `font-mono-num text-lg sm:text-xl font-bold mt-1 ${state.budget < 10000 ? 'text-[#f85149]' : 'text-[#3fb950]'}`;
+
+        const deltaEl = document.getElementById('res-budget-delta');
+        const totalAgents = getTotalScheduledAgents();
+        if (state.dayNumber === 0) {
+          deltaEl.textContent = `Nómina base: ${formatGTQ(totalAgents * DAILY_SALARY_PER_AGENT)}/día`;
+          deltaEl.className = 'font-mono-num text-[11px] text-[#8b949e] mt-0.5';
+        } else {
+          const sign = state.lastBudgetDelta >= 0 ? '+' : '';
+          deltaEl.textContent = `Últ. día: ${sign}${formatGTQ(state.lastBudgetDelta)}`;
+          deltaEl.className = `font-mono-num text-[11px] mt-0.5 ${state.lastBudgetDelta >= 0 ? 'text-[#3fb950]' : 'text-[#f85149]'}`;
+        }
+
+        document.getElementById('res-agents').textContent = `${state.lastActiveAgents} / ${totalAgents}`;
+        document.getElementById('res-shrinkage').textContent = `Shrinkage: ${state.lastShrinkagePct.toFixed(1)}%`;
+
+        const unFlash = document.getElementById('res-unassigned-flash');
+        if (state.unassignedAgents > 0) {
+          unFlash.classList.remove('hidden');
+          unFlash.textContent = `+${state.unassignedAgents} SIN ASIGNAR`;
+        } else {
+          unFlash.classList.add('hidden');
+        }
+
+        const slaEl = document.getElementById('res-sla');
+        if (state.lastGlobalSla === null) {
+          slaEl.textContent = '--.-%';
+          slaEl.className = 'font-mono-num text-lg sm:text-xl font-bold text-[#8b949e] mt-1';
+        } else {
+          slaEl.textContent = `${state.lastGlobalSla.toFixed(1)}%`;
+          slaEl.className = `font-mono-num text-lg sm:text-xl font-bold mt-1 ${state.lastGlobalSla >= 80 ? 'text-[#3fb950]' : 'text-[#f85149]'}`;
+        }
+
+        document.getElementById('res-bi-points').textContent = `${state.biPoints.toLocaleString('en-US')} pts`;
+        document.getElementById('res-bi-rank').textContent = getRank(state.biPoints);
+
+        const curDate = formatDateISO(getDateForDay(Math.max(1, state.dayNumber)));
+        document.getElementById('res-date').textContent = curDate;
+        document.getElementById('res-day-count').textContent = `Día ${state.dayNumber} | Sin reporte: ${state.daysSinceExport} días`;
+
+        const evBadge = document.getElementById('header-event-badge');
+        evBadge.textContent = `Evento: ${state.lastEventName}`;
+        evBadge.className = `px-2.5 py-1.5 rounded-lg font-semibold border ${
+          state.lastEventName === 'Normal'
+            ? 'border-[#30363d] bg-[#21262d] text-[#c9d1d9]'
+            : (state.lastEventName === 'Asueto' ? 'border-[#3fb950]/50 bg-[#3fb950]/15 text-[#3fb950]' : 'border-[#d29922]/60 bg-[#d29922]/15 text-[#d29922]')
+        }`;
+
+        // 2. Mora BI
+        const moraBanner = document.getElementById('mora-banner');
+        const auditPill = document.getElementById('audit-status-pill');
+        const daysNoExportEl = document.getElementById('bi-days-since-export');
+        daysNoExportEl.textContent = `${state.daysSinceExport} días`;
+
+        if (state.daysSinceExport >= 8) {
+          const overdue = state.daysSinceExport - 7;
+          moraBanner.classList.remove('hidden');
+          document.getElementById('mora-days-label').textContent = state.daysSinceExport;
+          document.getElementById('mora-penalty-desc').textContent =
+            `Multa activa: -${formatGTQ(1200 * overdue)}/día y -${20 * overdue} pts BI/día hasta que descargues el CSV.`;
+          auditPill.textContent = 'MORA DE AUDITORÍA BI';
+          auditPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-[#f85149]/20 text-[#f85149] border border-[#f85149]/50';
+          daysNoExportEl.className = 'font-mono-num font-bold text-[#f85149] text-sm';
+        } else if (state.daysSinceExport >= 6) {
+          moraBanner.classList.add('hidden');
+          auditPill.textContent = 'REPORTE PENDIENTE';
+          auditPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-[#d29922]/20 text-[#d29922] border border-[#d29922]/50';
+          daysNoExportEl.className = 'font-mono-num font-bold text-[#d29922] text-sm';
+        } else {
+          moraBanner.classList.add('hidden');
+          auditPill.textContent = 'AL DÍA';
+          auditPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-[#3fb950]/20 text-[#3fb950] border border-[#3fb950]/40';
+          daysNoExportEl.className = 'font-mono-num font-bold text-[#3fb950] text-sm';
+        }
+
+        document.getElementById('bi-reports-count').textContent = state.reportsCount;
+        const wkSla = getWeeklyAverageSla();
+        document.getElementById('bi-weekly-sla').textContent = wkSla !== null ? `${wkSla.toFixed(1)}%` : '--.-%';
+
+        // 3. Live Cam HUD
+        document.getElementById('hud-vacation-badge').classList.toggle('hidden', !state.isVacationToday);
+        document.getElementById('hud-overtime-badge').classList.toggle('hidden', !state.overtimeActive);
+        document.getElementById('hud-training-badge').classList.toggle('hidden', !state.trainingShrinkageTomorrow);
+
+        const activeCamQ = state.queues.find((item) => item.id === camState.selected);
+        if (camState.selected === 'all') {
+          document.getElementById('hud-cam-id').textContent = 'ALL CAMS // MONITOREO GLOBAL (3x)';
+          document.getElementById('hud-sla').textContent = state.lastGlobalSla !== null ? `${state.lastGlobalSla.toFixed(1)}%` : '--.-%';
+          const avgOcc = (state.queues.reduce((a, q) => a + q.lastOccupancy, 0) / state.queues.length).toFixed(1);
+          document.getElementById('hud-occ').textContent = `${avgOcc}%`;
+          document.getElementById('hud-robots').textContent = state.lastActiveAgents;
+          document.getElementById('hud-status').textContent = state.isBankrupt ? 'EMBARGADO' : 'VISTA GLOBAL';
+        } else if (activeCamQ) {
+          document.getElementById('hud-cam-id').textContent = `${activeCamQ.camId} // ${activeCamQ.shortName}`;
+          document.getElementById('hud-sla').textContent = `${activeCamQ.lastSla.toFixed(1)}%`;
+          document.getElementById('hud-occ').textContent = `${activeCamQ.lastOccupancy.toFixed(1)}%`;
+          document.getElementById('hud-robots').textContent = Math.round(activeCamQ.agents * (1 - state.lastShrinkagePct / 100));
+          const stEl = document.getElementById('hud-status');
+          stEl.textContent = `ESTADO: ${activeCamQ.lastStatus}`;
+          stEl.className = `font-bold ${activeCamQ.lastStatus === 'OPTIMO' ? 'text-[#3fb950]' : (activeCamQ.lastStatus === 'OVERSTAFFED' ? 'text-[#58a6ff]' : 'text-[#f85149]')}`;
+        }
+
+        // 4. Tabla de Colas
+        const unCount = document.getElementById('unassigned-count');
+        const unPill = document.getElementById('unassigned-pill');
+        unCount.textContent = state.unassignedAgents;
+        if (state.unassignedAgents > 0) {
+          unPill.className = 'px-2.5 py-1 rounded-md bg-[#d29922]/20 border border-[#d29922] font-mono-num text-[#d29922] animate-pulse';
+          unCount.className = 'text-[#d29922] font-bold';
+        } else {
+          unPill.className = 'px-2.5 py-1 rounded-md bg-[#21262d] border border-[#30363d] font-mono-num text-[#c9d1d9]';
+          unCount.className = 'text-[#58a6ff]';
+        }
+
+        const growthPct = Math.round(getDemandGrowthMult(Math.max(1, state.dayNumber + 1)) * 100);
+        document.getElementById('demand-growth-badge').textContent = `Demanda: ${growthPct}%`;
+        const ahtRedPct = Math.round((1 - Math.pow(0.95, state.trainingLevel)) * 100);
+        document.getElementById('training-level-badge').textContent = `Capacitación Nv. ${state.trainingLevel} (-${ahtRedPct}% AHT)`;
+
+        const nextEv = getEventForDay(state.dayNumber + 1);
+        document.getElementById('next-event-preview').textContent = `${nextEv.name} (${nextEv.dateStr})`;
+        document.getElementById('csv-row-count').textContent = state.history.length.toLocaleString('en-US');
+        document.getElementById('payroll-preview').textContent = formatGTQ(totalAgents * DAILY_SALARY_PER_AGENT);
+
+        const tbody = document.getElementById('queues-tbody');
+        tbody.innerHTML = state.queues.map((q) => {
+          const expectedNext = Math.round(
+            q.baseCalls * getDemandGrowthMult(state.dayNumber + 1) * (q.id === 'reemplazo' ? nextEv.volMult * nextEv.reemplazoExtraMult : nextEv.volMult)
+          );
+          const estActive = Math.round(q.agents * (1 - state.lastShrinkagePct / 100));
+          const slaClass = q.lastSla >= 80 ? 'text-[#3fb950]' : 'text-[#f85149]';
+          const occClass = q.lastOccupancy >= 88 ? 'text-[#f85149]' : (q.lastOccupancy < 65 ? 'text-[#58a6ff]' : 'text-[#c9d1d9]');
+          return `
+            <tr class="hover:bg-[#21262d]/60">
+              <td class="py-2.5 pr-3">
+                <div class="font-semibold text-white">${q.name}</div>
+                <div class="text-[10px] font-mono-num text-[#3fb950]">Q ${q.rateInSla.toFixed(2)} en SLA <span class="text-[#8b949e]">/ Q ${q.rateOutSla.toFixed(2)} fuera</span></div>
+              </td>
+              <td class="py-2.5 px-2 text-right font-mono-num text-[#c9d1d9]">${expectedNext.toLocaleString('en-US')}</td>
+              <td class="py-2.5 px-2">
+                <div class="flex items-center justify-center gap-1">
+                  <button data-q="${q.id}" data-delta="-5" class="btn-move-agent ogame-btn px-1.5 py-0.5 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#c9d1d9] font-mono-num text-[11px]">-5</button>
+                  <button data-q="${q.id}" data-delta="-1" class="btn-move-agent ogame-btn px-2 py-0.5 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-white font-mono-num text-xs">-</button>
+                  <span class="font-mono-num font-bold text-[#58a6ff] w-14 text-center">${q.agents}<span class="text-[#8b949e] font-normal text-[10px]">/${estActive}</span></span>
+                  <button data-q="${q.id}" data-delta="1" class="btn-move-agent ogame-btn px-2 py-0.5 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-white font-mono-num text-xs">+</button>
+                  <button data-q="${q.id}" data-delta="5" class="btn-move-agent ogame-btn px-1.5 py-0.5 rounded bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#58a6ff] font-mono-num text-[11px]">+5</button>
+                </div>
+              </td>
+              <td class="py-2.5 px-2 text-right font-mono-num text-[#c9d1d9]">${q.lastAht}s</td>
+              <td class="py-2.5 px-2 text-right font-mono-num font-semibold ${occClass}">${q.lastOccupancy.toFixed(1)}%</td>
+              <td class="py-2.5 px-2 text-right font-mono-num font-bold ${slaClass}">${q.lastSla.toFixed(1)}%</td>
+              <td class="py-2.5 pl-2 text-right">${getStatusBadge(q.lastStatus)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        renderLogs();
+
+        ['btn-hire', 'btn-fire', 'btn-train', 'btn-overtime', 'btn-next-day', 'btn-auto-90'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.disabled = state.isBankrupt;
+        });
+
+        updateTimerUI();
+      }
+
+      // =========================================================================
+      // 9. EVENT LISTENERS E INICIALIZACIÓN
+      // =========================================================================
+      function bindEvents() {
+        document.getElementById('toast-close').addEventListener('click', () => {
+          document.getElementById('toast-bar').classList.add('hidden');
+        });
+
+        document.getElementById('queues-tbody').addEventListener('click', (e) => {
+          const btn = e.target.closest('.btn-move-agent');
+          if (!btn) return;
+          moveAgent(btn.dataset.q, Number(btn.dataset.delta));
+        });
+
+        document.querySelectorAll('.cam-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            camState.selected = btn.dataset.cam;
+            document.querySelectorAll('.cam-tab').forEach((b) => {
+              const active = b.dataset.cam === camState.selected;
+              b.className = active
+                ? 'cam-tab ogame-btn px-2.5 py-1 rounded border border-[#58a6ff] bg-[#58a6ff]/20 text-[#58a6ff] font-semibold'
+                : 'cam-tab ogame-btn px-2.5 py-1 rounded border border-[#30363d] bg-[#21262d] text-[#c9d1d9] hover:bg-[#30363d]';
+            });
+            render();
+          });
+        });
+
+        document.getElementById('btn-hire').addEventListener('click', hireAgents);
+        document.getElementById('btn-fire').addEventListener('click', fireAgents);
+        document.getElementById('btn-train').addEventListener('click', trainAgents);
+        document.getElementById('btn-overtime').addEventListener('click', activateOvertime);
+
+        document.getElementById('btn-next-day').addEventListener('click', () => {
+          if (simulateOneDay(false)) render();
+        });
+
+        document.getElementById('btn-auto-90').addEventListener('click', () => {
+          if (state.isBankrupt) return;
+          let simulated = 0;
+          for (let i = 0; i < 90; i++) {
+            if (!simulateOneDay(true)) break;
+            simulated += 1;
+            if (state.isBankrupt) break;
+          }
+          state.daysSinceExport = 0;
+          render();
+          showToast(`⚡ ${simulated} días simulados (${state.history.length.toLocaleString('en-US')} filas Intraday).`, 'success');
+        });
+
+        document.getElementById('btn-download-csv').addEventListener('click', exportCSV);
+        document.getElementById('btn-mora-quick-download').addEventListener('click', exportCSV);
+        document.getElementById('btn-go-download').addEventListener('click', exportCSV);
+        document.getElementById('btn-download-json').addEventListener('click', exportJSON);
+
+        const resetGame = () => {
+          state = createInitialState();
+          timer.remainingMs = timer.durationSec * 1000;
+          timer.currentHourIdx = 0;
+          timer.lastLoggedHourIdx = -1;
+          timer.running = true;
+          document.getElementById('bankruptcy-modal').classList.add('hidden');
+          showToast('🔄 Partida reiniciada al Día 0 (2026-09-01).', 'info');
+          render();
+        };
+        document.getElementById('btn-reset').addEventListener('click', resetGame);
+        document.getElementById('btn-go-restart').addEventListener('click', resetGame);
+
+        document.getElementById('btn-timer-toggle').addEventListener('click', () => {
+          if (state.isBankrupt) return;
+          timer.running = !timer.running;
+          updateTimerUI();
+        });
+
+        document.getElementById('timer-speed').addEventListener('change', (e) => {
+          timer.durationSec = Number(e.target.value);
+          timer.remainingMs = timer.durationSec * 1000;
+          timer.currentHourIdx = 0;
+          timer.lastLoggedHourIdx = -1;
+          updateTimerUI();
+        });
+      }
+
+      window.addEventListener('load', () => {
+        bindEvents();
+        render();
+        startAutoTimerLoop();
+        requestAnimationFrame(renderLiveCamFrame);
+      });
+    })();
+  </script>
+</body>
+</html>
